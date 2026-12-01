@@ -123,9 +123,10 @@ pytest tests/ -v
 pytest tests/test_generator.py -v
 pytest tests/test_evaluator.py -v
 pytest tests/test_reproducibility.py -v
+pytest tests/test_integration.py -v
 ```
 
-**99 tests** covering generators, questions, ground truth, evaluators, database, AI adapters, and reproducibility.
+**129 tests** covering generators, questions, ground truth, evaluators, database, AI adapters, reproducibility, and end-to-end integration.
 
 ## 📊 Evaluation Methodology
 
@@ -207,9 +208,10 @@ VisBench-AI/
 │   ├── performance_analytics.py
 │   ├── benchmark_reports.py
 │   └── settings.py
-├── tests/                    # Pytest suite (99 tests)
+├── docs/                     # API, testing, and demo guides
+├── tests/                    # Pytest suite (129 tests)
 ├── generated/                # Generated images (gitignored)
-└── datasets/                 # Task and result data
+└── datasets/                 # Task and result data (gitignored)
 ```
 
 ## 🔒 Security
