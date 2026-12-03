@@ -17,3 +17,4 @@ datasets/*
 *.egg-info/
 dist/
 build/
+.taste-skill/

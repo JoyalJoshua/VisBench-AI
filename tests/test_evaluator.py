@@ -70,6 +70,29 @@ class TestAnswerChecker:
         result = AnswerChecker().check_answer("50", "42", answer_type="numeric", tolerance=0.01)
         assert result["is_correct"] is False
 
+    def test_text_markdown_and_prefix_match(self):
+        result = AnswerChecker().check_answer("The answer is **Furniture**.", "Furniture")
+        assert result["is_correct"] is True
+
+    def test_text_comma_set_and_plurals_match(self):
+        result = AnswerChecker().check_answer(
+            "triangles, circles, and squares",
+            "circle, square, triangle",
+        )
+        assert result["is_correct"] is True
+
+    def test_text_descriptor_match(self):
+        result = AnswerChecker().check_answer("blue color", "blue")
+        assert result["is_correct"] is True
+
+    def test_word_number_match(self):
+        result = AnswerChecker().check_answer("five", "5", answer_type="numeric")
+        assert result["is_correct"] is True
+
+    def test_equation_rhs_numeric_match(self):
+        result = AnswerChecker().check_answer("400 - 120 = 280", "280", answer_type="numeric")
+        assert result["is_correct"] is True
+
 
 class TestScorer:
     def test_score_correct(self):

@@ -19,11 +19,11 @@ import numpy as np
 from config import GENERATED_DIR, GENERATOR_VERSION
 
 
-# Professional colour palettes
+# High-contrast, colorblind-friendly chart palette (no violet/lavender)
 _COLORS = [
-    "#2563eb", "#7c3aed", "#db2777", "#ea580c", "#16a34a",
-    "#0d9488", "#ca8a04", "#6366f1", "#e11d48", "#0ea5e9",
-    "#84cc16", "#f97316",
+    "#0f5257", "#2563eb", "#ea580c", "#16a34a", "#db2777",
+    "#0284c7", "#ca8a04", "#0d9488", "#e11d48", "#475569",
+    "#65a30d", "#b45309",
 ]
 
 _CATEGORY_POOLS = [
@@ -72,9 +72,11 @@ class ChartGenerator:
         task_id = f"VB-{seed:05d}-BAR"
         image_path = os.path.join(self.output_dir, f"{task_id}.png")
 
-        fig, ax = plt.subplots(figsize=(8, 5))
+        fig, ax = plt.subplots(figsize=(8.5, 5.2))
         bar_colors = [_COLORS[i % len(_COLORS)] for i in range(len(categories))]
-        ax.bar(categories, values, color=bar_colors, edgecolor="white", linewidth=0.5)
+        bars = ax.bar(categories, values, color=bar_colors, edgecolor="white", linewidth=0.5)
+        ax.bar_label(bars, padding=4, fontsize=9, fontweight="bold", color="#141414")
+        ax.set_ylim(0, max(values) * 1.16)
         ax.set_title("Sales Analysis", fontsize=14, fontweight="bold", pad=12)
         ax.set_xlabel("Categories", fontsize=11)
         ax.set_ylabel("Sales", fontsize=11)
@@ -83,7 +85,7 @@ class ChartGenerator:
         ax.tick_params(axis="x", rotation=45 if n_cats > 6 else 0)
         ax.grid(axis="y", alpha=0.3)
         fig.tight_layout()
-        fig.savefig(image_path, dpi=100, facecolor="white")
+        fig.savefig(image_path, dpi=110, facecolor="white")
         plt.close(fig)
 
         return {
@@ -133,18 +135,19 @@ class ChartGenerator:
         task_id = f"VB-{seed:05d}-PIE"
         image_path = os.path.join(self.output_dir, f"{task_id}.png")
 
-        fig, ax = plt.subplots(figsize=(7, 7))
+        fig, ax = plt.subplots(figsize=(7.2, 7.2))
         colors = [_COLORS[i % len(_COLORS)] for i in range(len(labels))]
         wedges, texts, autotexts = ax.pie(
             values, labels=labels, colors=colors, autopct="%1.1f%%",
-            startangle=90, pctdistance=0.75,
+            startangle=90, pctdistance=0.72, labeldistance=1.08,
         )
         for t in autotexts:
             t.set_fontsize(9)
             t.set_fontweight("bold")
+            t.set_color("white")
         ax.set_title("Distribution Analysis", fontsize=14, fontweight="bold", pad=16)
         fig.tight_layout()
-        fig.savefig(image_path, dpi=100, facecolor="white")
+        fig.savefig(image_path, dpi=110, facecolor="white")
         plt.close(fig)
 
         return {
@@ -189,13 +192,29 @@ class ChartGenerator:
         task_id = f"VB-{seed:05d}-LINE"
         image_path = os.path.join(self.output_dir, f"{task_id}.png")
 
-        fig, ax = plt.subplots(figsize=(9, 5))
+        fig, ax = plt.subplots(figsize=(9.5, 5.4))
         for i, s in enumerate(series_data):
+            color = _COLORS[i % len(_COLORS)]
             ax.plot(
                 x_values, s["values"],
-                marker="o", color=_COLORS[i % len(_COLORS)],
-                label=s["name"], linewidth=2, markersize=5,
+                marker="o", color=color,
+                label=s["name"], linewidth=2.2, markersize=6,
             )
+            if n_series <= 2:
+                y_offset = 6 if i == 0 else -12
+                for xv, yv in zip(x_values, s["values"]):
+                    ax.annotate(
+                        f"{yv:.1f}",
+                        (xv, yv),
+                        textcoords="offset points",
+                        xytext=(0, y_offset),
+                        ha="center",
+                        fontsize=8,
+                        color=color,
+                        fontweight="bold",
+                    )
+
+        ax.set_xticks(x_values)
         ax.set_title("Trend Analysis", fontsize=14, fontweight="bold", pad=12)
         ax.set_xlabel("Time Period", fontsize=11)
         ax.set_ylabel("Value", fontsize=11)
@@ -205,7 +224,7 @@ class ChartGenerator:
         if n_series > 1:
             ax.legend(framealpha=0.9)
         fig.tight_layout()
-        fig.savefig(image_path, dpi=100, facecolor="white")
+        fig.savefig(image_path, dpi=110, facecolor="white")
         plt.close(fig)
 
         return {

@@ -1,8 +1,8 @@
 """
 VisBench AI — Plotly chart builder.
 
-Professional interactive charts for the Streamlit dashboard.
-Consistent colour palette and styling across all visualisations.
+Interactive charts aligned with the swap-pastels palette (teal accent,
+neutral dark ink, zero violet) and Instrument Sans typography.
 """
 
 from __future__ import annotations
@@ -13,21 +13,25 @@ import pandas as pd
 import plotly.graph_objects as go
 import plotly.express as px
 
-# Colour palette
-_PRIMARY = "#2563eb"
-_SECONDARY = "#7c3aed"
+# Dealt swap-pastels chart palette (no violet/lavender)
+_PRIMARY = "#0f5257"
+_SECONDARY = "#2563eb"
 _SUCCESS = "#16a34a"
 _DANGER = "#dc2626"
 _WARNING = "#ca8a04"
-_PALETTE = ["#2563eb", "#7c3aed", "#db2777", "#ea580c", "#16a34a",
-            "#0d9488", "#ca8a04", "#6366f1"]
+_PALETTE = [
+    "#0f5257", "#2563eb", "#ea580c", "#16a34a",
+    "#0284c7", "#db2777", "#ca8a04", "#475569",
+]
 
 
 def _base_layout(**overrides: Any) -> dict[str, Any]:
     defaults = dict(
         template="plotly_white",
-        font=dict(family="Inter, system-ui, sans-serif", size=13),
-        margin=dict(l=40, r=20, t=50, b=40),
+        paper_bgcolor="#dde9f1",
+        plot_bgcolor="#dde9f1",
+        font=dict(family="Instrument Sans, system-ui, sans-serif", size=13, color="#141414"),
+        margin=dict(l=40, r=24, t=52, b=40),
         height=380,
     )
     defaults.update(overrides)
@@ -35,10 +39,10 @@ def _base_layout(**overrides: Any) -> dict[str, Any]:
 
 
 class ChartBuilder:
-    """Create professional Plotly figures for the dashboard."""
+    """Create Plotly figures for the dashboard."""
 
     @staticmethod
-    def create_accuracy_gauge(accuracy: float, title: str = "Overall Accuracy") -> go.Figure:
+    def create_accuracy_gauge(accuracy: float, title: str = "Overall accuracy") -> go.Figure:
         fig = go.Figure(go.Indicator(
             mode="gauge+number+delta",
             value=accuracy,
@@ -77,10 +81,10 @@ class ChartBuilder:
                 textposition="outside",
             ))
         fig.update_layout(
-            **_base_layout(title="Accuracy by Category", yaxis_title="Accuracy (%)",
+            **_base_layout(title="Accuracy by category", yaxis_title="Accuracy (%)",
                            xaxis_title="Category"),
         )
-        fig.update_yaxes(range=[0, 105])
+        fig.update_yaxes(range=[0, 108])
         return fig
 
     @staticmethod
@@ -106,10 +110,10 @@ class ChartBuilder:
                 textposition="outside",
             ))
         fig.update_layout(
-            **_base_layout(title="Accuracy by Difficulty", yaxis_title="Accuracy (%)",
+            **_base_layout(title="Accuracy by difficulty", yaxis_title="Accuracy (%)",
                            xaxis_title="Difficulty"),
         )
-        fig.update_yaxes(range=[0, 105])
+        fig.update_yaxes(range=[0, 108])
         return fig
 
     @staticmethod
@@ -123,7 +127,7 @@ class ChartBuilder:
             marker_colors=_PALETTE[:len(data)],
             textinfo="label+percent", hole=0.4,
         ))
-        fig.update_layout(**_base_layout(title="Error Distribution", height=400))
+        fig.update_layout(**_base_layout(title="Error distribution", height=400))
         return fig
 
     @staticmethod
@@ -131,10 +135,10 @@ class ChartBuilder:
         if not latencies:
             return None
         fig = go.Figure(go.Histogram(
-            x=latencies, nbinsx=20, marker_color=_PRIMARY, opacity=0.85,
+            x=latencies, nbinsx=20, marker_color=_PRIMARY, opacity=0.88,
         ))
         fig.update_layout(
-            **_base_layout(title="Response Latency Distribution",
+            **_base_layout(title="Response latency distribution",
                            xaxis_title="Latency (ms)", yaxis_title="Count"),
         )
         return fig
@@ -151,10 +155,10 @@ class ChartBuilder:
             textposition="outside",
         ))
         fig.update_layout(
-            **_base_layout(title="Model Comparison — Accuracy",
+            **_base_layout(title="Model comparison — accuracy",
                            yaxis_title="Accuracy (%)", xaxis_title="Model"),
         )
-        fig.update_yaxes(range=[0, 105])
+        fig.update_yaxes(range=[0, 108])
         return fig
 
     @staticmethod
@@ -166,9 +170,9 @@ class ChartBuilder:
         pivot = data.pivot_table(values=value_col, index=y_col, columns=x_col, fill_value=0)
         fig = go.Figure(go.Heatmap(
             z=pivot.values, x=pivot.columns.tolist(), y=pivot.index.tolist(),
-            colorscale="Blues", text=pivot.values, texttemplate="%{text:.1f}%",
+            colorscale="Teal", text=pivot.values, texttemplate="%{text:.1f}%",
         ))
-        fig.update_layout(**_base_layout(title="Accuracy Heatmap", height=420))
+        fig.update_layout(**_base_layout(title="Accuracy heatmap", height=420))
         return fig
 
     @staticmethod
@@ -179,10 +183,10 @@ class ChartBuilder:
         y = [r.get("accuracy", 0) for r in run_history]
         fig = go.Figure(go.Scatter(
             x=x, y=y, mode="lines+markers", marker_color=_PRIMARY,
-            line=dict(width=2),
+            line=dict(width=2.5),
         ))
         fig.update_layout(
-            **_base_layout(title="Accuracy Over Runs",
+            **_base_layout(title="Accuracy over runs",
                            xaxis_title="Run #", yaxis_title="Accuracy (%)"),
         )
         return fig

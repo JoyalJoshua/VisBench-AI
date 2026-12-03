@@ -9,9 +9,11 @@ import pytest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 from ai_engine.mock_adapter import MockVisionAdapter
+from ai_engine.api_adapter import APIVisionAdapter
 from ai_engine.base_adapter import BaseVisionAdapter
 from ai_engine.prompt_manager import PromptManager
 from ai_engine.response_processor import ResponseProcessor
+import config
 
 
 class TestMockAdapter:
@@ -99,3 +101,85 @@ class TestResponseProcessor:
     def test_validate_invalid_missing_field(self):
         rp = ResponseProcessor()
         assert not rp.validate_response({"answer": "", "explanation": "", "confidence": "", "parse_success": True})
+
+    def test_parse_list_answer_and_fallback_text(self):
+        rp = ResponseProcessor()
+        parsed_list = rp.parse_response('{"answer": ["circle", "square"], "explanation": "seen", "confidence": "high"}')
+        assert parsed_list["answer"] == "circle, square"
+
+        fallback = rp.parse_response_with_fallback("Answer: Furniture")
+        assert fallback["parse_success"] is True
+        assert fallback["answer"] == "Furniture"
+        assert fallback["parse_mode"] == "fallback_text"
+
+
+class TestMultiProviderAPIVisionAdapter:
+    def test_catalog_has_multiple_providers_and_models(self):
+        real_providers = [p for p in config.PROVIDER_CATALOG if p != "mock"]
+        assert len(real_providers) >= 7
+        assert len(config.PROVIDER_CATALOG["google"]["models"]) >= 4
+        assert len(config.PROVIDER_CATALOG["openai"]["models"]) >= 4
+        assert "anthropic" in config.PROVIDER_CATALOG
+        assert "openrouter" in config.PROVIDER_CATALOG
+        assert "groq" in config.PROVIDER_CATALOG
+        assert "ollama" in config.PROVIDER_CATALOG
+
+    def test_ollama_does_not_require_key(self):
+        adapter = APIVisionAdapter(provider="ollama", model="llama3.2-vision")
+        info = adapter.get_model_info()
+        assert info["provider"] == "ollama"
+        assert info["model_name"] == "llama3.2-vision"
+        assert info["is_mock"] is False
+
+    def test_evaluate_returns_trace_and_redacts_key(self, tmp_path, monkeypatch):
+        img = tmp_path / "chart.png"
+        img.write_bytes(b"\x89PNG\r\n\x1a\nfakeimg")
+
+        class FakeResp:
+            status_code = 200
+            text = '{"candidates":[{"content":{"parts":[{"text":"{\\"answer\\": \\"Furniture\\", \\"explanation\\": \\"tallest bar\\", \\"confidence\\": \\"high\\"}"}]}}]}'
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                import json
+                return json.loads(self.text)
+
+        monkeypatch.setattr("requests.post", lambda *a, **kw: FakeResp())
+
+        adapter = APIVisionAdapter(provider="google", api_key="secret-test-key", model="gemini-2.5-flash")
+        res = adapter.evaluate(str(img), "Which category is highest?", answer_type="text")
+        assert res["status"] == "success"
+        assert res["answer"] == "Furniture"
+        assert res["trace"]["ground_truth_included"] is False
+        assert res["trace"]["http_status"] == 200
+        assert "secret-test-key" not in res["trace"]["endpoint"]
+        assert "***REDACTED***" in res["trace"]["endpoint"]
+        assert res["trace"]["image_bytes"] == len(b"\x89PNG\r\n\x1a\nfakeimg")
+
+    def test_anthropic_dispatch(self, tmp_path, monkeypatch):
+        img = tmp_path / "chart.png"
+        img.write_bytes(b"\x89PNG\r\n\x1a\nfakeimg")
+
+        class FakeAnthropicResp:
+            status_code = 200
+            text = ""
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return {
+                    "content": [
+                        {"type": "text", "text": '{"answer": "42", "explanation": "read from bar", "confidence": "high"}'}
+                    ]
+                }
+
+        monkeypatch.setattr("requests.post", lambda *a, **kw: FakeAnthropicResp())
+
+        adapter = APIVisionAdapter(provider="anthropic", api_key="anth-key", model="claude-sonnet-4-20250514")
+        res = adapter.evaluate(str(img), "What is the value?", answer_type="numeric")
+        assert res["status"] == "success"
+        assert res["answer"] == "42"
+        assert res["trace"]["provider"] == "anthropic"

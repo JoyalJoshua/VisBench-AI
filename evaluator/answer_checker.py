@@ -1,15 +1,32 @@
 """
 VisBench AI — Answer checker.
 
-Compares an AI answer against ground truth using text or numeric matching.
+Compares an AI answer against ground truth using text, set, or numeric matching.
 """
 
 from __future__ import annotations
 
-from typing import Any, Optional
+import re
+from typing import Any
 
 from .answer_normalizer import AnswerNormalizer
 from config import NUMERIC_TOLERANCE
+
+_FILLER_WORDS = (
+    "category",
+    "segment",
+    "series",
+    "color",
+    "colour",
+    "cell",
+    "cells",
+    "shape",
+    "shapes",
+    "trend",
+    "generally",
+    "mostly",
+    "overall",
+)
 
 
 class AnswerChecker:
@@ -46,7 +63,7 @@ class AnswerChecker:
         if answer_type == "numeric":
             is_correct = self._numeric_match(normalized_ai, normalized_truth, tol)
         else:
-            is_correct = normalized_ai == normalized_truth
+            is_correct = self._text_match(normalized_ai, normalized_truth)
 
         status = "completed_correct" if is_correct else "completed_incorrect"
 
@@ -69,6 +86,36 @@ class AnswerChecker:
         if t == 0:
             return abs(a - t) <= tolerance
         return abs(a - t) / max(abs(t), 1) <= tolerance
+
+    @classmethod
+    def _text_match(cls, ai: str, truth: str) -> bool:
+        if ai == truth:
+            return True
+
+        # Handle comma-separated shape/item lists regardless of order or pluralization
+        if "," in truth:
+            ai_set = AnswerNormalizer.normalize_token_set(ai)
+            truth_set = AnswerNormalizer.normalize_token_set(truth)
+            if ai_set and ai_set == truth_set:
+                return True
+
+        # Handle equal-tie ground truth like "equal (circle and square)"
+        if truth.startswith("equal ("):
+            if ai in {"equal", "same", "tie", "tied"} or ai.startswith("equal"):
+                return True
+
+        # Strip harmless trailing/leading category descriptors ("blue color" == "blue")
+        ai_stripped = cls._strip_descriptors(ai)
+        truth_stripped = cls._strip_descriptors(truth)
+        if ai_stripped and ai_stripped == truth_stripped:
+            return True
+
+        return False
+
+    @staticmethod
+    def _strip_descriptors(text: str) -> str:
+        tokens = [t for t in re.split(r"\s+", text) if t and t not in _FILLER_WORDS]
+        return " ".join(tokens)
 
     @staticmethod
     def _invalid() -> dict[str, Any]:

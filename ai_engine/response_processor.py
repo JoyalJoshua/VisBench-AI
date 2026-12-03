@@ -2,7 +2,8 @@
 VisBench AI — Response processing and JSON extraction.
 
 Handles the messy reality of LLM outputs: extra prose around JSON,
-markdown code-fences, trailing commas, partial responses, etc.
+markdown code-fences, trailing commas, list/numeric JSON values,
+and plain-text fallback extraction.
 """
 
 from __future__ import annotations
@@ -24,24 +25,7 @@ class ResponseProcessor:
     # ------------------------------------------------------------------
 
     def parse_response(self, raw_response: str) -> Dict[str, Any]:
-        """Extract structured fields from a raw LLM response string.
-
-        Parameters
-        ----------
-        raw_response:
-            The full text returned by the vision model (may include
-            markdown fences, commentary, etc.).
-
-        Returns
-        -------
-        dict
-            {
-                "answer": str,
-                "explanation": str,
-                "confidence": str,
-                "parse_success": bool,
-            }
-        """
+        """Extract structured fields from a raw LLM response string."""
         if not raw_response or not raw_response.strip():
             return self._empty_result()
 
@@ -49,9 +33,16 @@ class ResponseProcessor:
         if extracted is None:
             return self._empty_result()
 
-        answer = str(extracted.get("answer", "")).strip()
-        explanation = str(extracted.get("explanation", "")).strip()
-        confidence = str(extracted.get("confidence", "low")).strip().lower()
+        raw_ans = extracted.get("answer", "")
+        if isinstance(raw_ans, list):
+            answer = ", ".join(str(x).strip() for x in raw_ans if str(x).strip())
+        elif raw_ans is None:
+            answer = ""
+        else:
+            answer = str(raw_ans).strip()
+
+        explanation = str(extracted.get("explanation", "") or "").strip()
+        confidence = str(extracted.get("confidence", "low") or "low").strip().lower()
 
         if confidence not in self.VALID_CONFIDENCE:
             confidence = "low"
@@ -63,19 +54,49 @@ class ResponseProcessor:
             "parse_success": True,
         }
 
-    def validate_response(self, parsed: Dict[str, Any]) -> bool:
-        """Check that all required fields exist and are non-empty.
+    def parse_response_with_fallback(self, raw_response: str) -> Dict[str, Any]:
+        """Parse JSON first; fall back to extracting a plain-text answer.
 
-        Parameters
-        ----------
-        parsed:
-            Dict previously returned by :meth:`parse_response`.
-
-        Returns
-        -------
-        bool
-            ``True`` only when every required field is a non-empty string.
+        Used by live API adapters so models that ignore JSON formatting
+        still have their actual answer evaluated fairly.
         """
+        parsed = self.parse_response(raw_response)
+        if parsed.get("parse_success") and parsed.get("answer"):
+            if not parsed.get("explanation"):
+                parsed["explanation"] = "Structured JSON answer returned by model."
+            parsed["parse_mode"] = "json"
+            return parsed
+
+        text = (raw_response or "").strip()
+        if not text:
+            res = self._empty_result()
+            res["parse_mode"] = "empty"
+            return res
+
+        # Try common "Answer: X" / "Final answer: X" patterns
+        m = re.search(
+            r"(?:final\s+answer|answer)\s*[:\-]\s*(.+)",
+            text,
+            re.IGNORECASE,
+        )
+        if m:
+            candidate = m.group(1).strip().splitlines()[0].strip(" .\"'`*")
+        else:
+            # Take last non-empty short line if multi-line reasoning, else first line
+            lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
+            candidate = lines[-1] if len(lines) > 1 and len(lines[-1]) <= 80 else lines[0]
+            candidate = candidate.strip(" .\"'`*")
+
+        return {
+            "answer": candidate,
+            "explanation": text,
+            "confidence": "medium",
+            "parse_success": bool(candidate),
+            "parse_mode": "fallback_text",
+        }
+
+    def validate_response(self, parsed: Dict[str, Any]) -> bool:
+        """Check that all required fields exist and are non-empty."""
         if not isinstance(parsed, dict):
             return False
 
@@ -90,38 +111,28 @@ class ResponseProcessor:
         return True
 
     def extract_json_from_text(self, text: str) -> Optional[Dict[str, Any]]:
-        """Find and return the first valid JSON object in *text*.
-
-        Handles:
-        * Plain JSON (``{ ... }``)
-        * Markdown fenced code blocks (````json … ``` ``)
-        * Trailing commas before ``}`` or ``]``
-        * Extra prose before / after the JSON
-        * Single-quoted JSON keys/values (best-effort)
-
-        Returns ``None`` when no JSON object can be recovered.
-        """
+        """Find and return the first valid JSON object in *text*."""
         if not text or not text.strip():
             return None
 
-        # ----- Strategy 1: direct parse of the whole string -----
+        # Strategy 1: direct parse of the whole string
         result = self._try_parse(text.strip())
         if result is not None:
             return result
 
-        # ----- Strategy 2: extract from markdown code fence -----
+        # Strategy 2: extract from markdown code fence
         code_block = self._extract_code_block(text)
         if code_block is not None:
             result = self._try_parse(code_block)
             if result is not None:
                 return result
 
-        # ----- Strategy 3: find outermost { … } by brace matching -----
+        # Strategy 3: find outermost { … } by brace matching
         result = self._extract_braces(text)
         if result is not None:
             return result
 
-        # ----- Strategy 4: aggressive cleanup & retry -----
+        # Strategy 4: aggressive cleanup & retry
         cleaned = self._aggressive_clean(text)
         if cleaned is not None:
             result = self._try_parse(cleaned)
@@ -185,7 +196,6 @@ class ResponseProcessor:
                     result = self._try_parse(candidate)
                     if result is not None:
                         return result
-                    # Try with trailing-comma removal
                     cleaned = self._remove_trailing_commas(candidate)
                     result = self._try_parse(cleaned)
                     if result is not None:
@@ -199,21 +209,17 @@ class ResponseProcessor:
         return re.sub(r",\s*([}\]])", r"\1", text)
 
     def _aggressive_clean(self, text: str) -> Optional[str]:
-        """Last-resort cleanup: single quotes → double quotes, etc."""
-        # Replace single-quoted JSON keys/values (best-effort)
+        """Last-resort cleanup: single quotes -> double quotes, etc."""
         cleaned = text.strip()
-        # Remove any non-JSON prefix up to the first {
         idx = cleaned.find("{")
         if idx == -1:
             return None
         cleaned = cleaned[idx:]
-        # Remove any non-JSON suffix after the last }
         idx = cleaned.rfind("}")
         if idx == -1:
             return None
         cleaned = cleaned[: idx + 1]
 
-        # Replace single quotes with double quotes (heuristic)
         cleaned = re.sub(r"(?<=[\[{,:\s])'|'(?=[\]},:.\s])", '"', cleaned)
         cleaned = self._remove_trailing_commas(cleaned)
         return cleaned
