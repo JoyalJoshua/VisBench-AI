@@ -55,7 +55,7 @@ class ShapeGenerator:
         if difficulty == "easy":
             n_shapes = rng.randint(2, 3)
             available_types = ["circle", "square", "triangle"]
-            palette = list(_SHAPE_COLORS_MAP.keys())[:5]
+            palette = list(_SHAPE_COLORS_MAP.keys())[:6]
         elif difficulty == "medium":
             n_shapes = rng.randint(4, 6)
             available_types = ["circle", "square", "triangle", "rectangle"]
