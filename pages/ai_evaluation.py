@@ -302,7 +302,7 @@ def render() -> None:
                     default=categories,
                     format_func=lambda x: x.replace("_", " ").title(),
                 )
-                difficulties = ["easy", "medium", "hard"]
+                difficulties = ["easy", "medium", "hard", "expert"]
                 selected_diffs = st.multiselect(
                     "Difficulties",
                     options=difficulties,

@@ -86,3 +86,19 @@ class TestQuestionTemplates:
     def test_unknown_category_returns_empty(self):
         t = QuestionTemplates()
         assert t.get_templates("nonexistent") == {}
+
+    def test_adversarial_questions_and_ground_truth_match(self, tmp_path):
+        from generator.adversarial_generator import AdversarialGenerator
+        from ground_truth.answer_calculator import AnswerCalculator
+
+        adv = AdversarialGenerator(output_dir=str(tmp_path))
+        q_gen = QuestionGenerator()
+        calc = AnswerCalculator()
+
+        for diff in ("easy", "medium", "hard", "expert"):
+            for fn in (adv.generate_water_image, adv.generate_mirror_image, adv.generate_encoded_data):
+                task = fn(seed=101, difficulty=diff)
+                q = q_gen.generate_question(task)
+                gt = calc.calculate_answer(task, q)
+                assert q["question"]
+                assert gt["ground_truth"] == q["expected_answer"]

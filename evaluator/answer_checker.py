@@ -92,6 +92,13 @@ class AnswerChecker:
         if ai == truth:
             return True
 
+        # Normalize leading-zero clock times: "4:20" == "04:20"
+        m_ai = re.fullmatch(r"0?(\d{1,2}):(\d{2})(?:\s*(?:am|pm))?", ai)
+        m_tr = re.fullmatch(r"0?(\d{1,2}):(\d{2})(?:\s*(?:am|pm))?", truth)
+        if m_ai and m_tr:
+            if int(m_ai.group(1)) == int(m_tr.group(1)) and int(m_ai.group(2)) == int(m_tr.group(2)):
+                return True
+
         # Handle comma-separated shape/item lists regardless of order or pluralization
         if "," in truth:
             ai_set = AnswerNormalizer.normalize_token_set(ai)

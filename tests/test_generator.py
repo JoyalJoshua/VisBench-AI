@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from generator.chart_generator import ChartGenerator
 from generator.shape_generator import ShapeGenerator
 from generator.pattern_generator import PatternGenerator
+from generator.adversarial_generator import AdversarialGenerator
 from generator.seed_manager import SeedManager
 from generator.image_manager import ImageManager
 
@@ -153,3 +154,26 @@ class TestImageManager:
     def test_validate_missing_image(self, tmp_path):
         mgr = ImageManager(output_dir=str(tmp_path))
         assert not mgr.validate_image("/nonexistent/path.png")
+
+
+class TestAdversarialGenerator:
+    def test_water_image_all_difficulties(self, tmp_path):
+        gen = AdversarialGenerator(output_dir=str(tmp_path))
+        for diff in ("easy", "medium", "hard", "expert"):
+            res = gen.generate_water_image(seed=42, difficulty=diff)
+            assert os.path.exists(res["image_path"])
+            assert res["category"] == "water_image"
+
+    def test_mirror_image_all_difficulties(self, tmp_path):
+        gen = AdversarialGenerator(output_dir=str(tmp_path))
+        for diff in ("easy", "medium", "hard", "expert"):
+            res = gen.generate_mirror_image(seed=42, difficulty=diff)
+            assert os.path.exists(res["image_path"])
+            assert res["category"] == "mirror_image"
+
+    def test_encoded_data_all_difficulties(self, tmp_path):
+        gen = AdversarialGenerator(output_dir=str(tmp_path))
+        for diff in ("easy", "medium", "hard", "expert"):
+            res = gen.generate_encoded_data(seed=42, difficulty=diff)
+            assert os.path.exists(res["image_path"])
+            assert res["category"] == "encoded_data"

@@ -96,10 +96,19 @@ st.markdown("""
         font-family: var(--font-mono) !important;
     }
 
+    /* Hide Streamlit's auto multipage nav so only our working nav sits at the top */
+    [data-testid="stSidebarNav"],
+    [data-testid="stSidebarNavSeparator"] {
+        display: none !important;
+    }
+
     /* Inverse sidebar: #141414 ground, #c3d7e5 ink */
     [data-testid="stSidebar"] {
         background: var(--p-inv-bg);
         border-right: 1px solid rgba(195, 215, 229, 0.12);
+    }
+    [data-testid="stSidebar"] > div:first-child {
+        padding-top: 1.25rem;
     }
     [data-testid="stSidebar"] * {
         color: var(--p-inv-ink) !important;
@@ -111,14 +120,23 @@ st.markdown("""
     [data-testid="stSidebar"] hr {
         border-color: rgba(195, 215, 229, 0.14);
     }
+    [data-testid="stSidebar"] [data-testid="stRadio"] > div {
+        gap: 4px;
+    }
     [data-testid="stSidebar"] [data-testid="stRadio"] label {
-        padding: 8px 12px;
+        padding: 9px 12px;
         border-radius: var(--r-sm);
-        transition: background-color 0.16s ease, transform 0.16s ease;
+        border: 1px solid transparent;
+        transition: background-color 0.16s ease, transform 0.16s ease, border-color 0.16s ease;
     }
     [data-testid="stSidebar"] [data-testid="stRadio"] label:hover {
         background-color: var(--p-inv-surface);
+        border-color: rgba(195, 215, 229, 0.14);
         transform: translateX(2px);
+    }
+    [data-testid="stSidebar"] [data-testid="stRadio"] label:has(input:checked) {
+        background-color: var(--p-accent);
+        border-color: rgba(195, 215, 229, 0.25);
     }
 
     /* Brand lockup */

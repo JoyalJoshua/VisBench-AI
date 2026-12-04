@@ -1,8 +1,8 @@
 """
 VisBench AI — Challenge Generator Page
 
-Generate synthetic visual challenges with configurable categories,
-difficulty levels, and deterministic random seeds.
+Generate synthetic visual challenges across standard charts, spatial reflections
+(water image, mirror image), and encoded visual ciphers.
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import config
 from database.db import DatabaseManager
 from database.models import AnswerKey, Task
 from database.repositories import TaskRepository
+from generator.adversarial_generator import AdversarialGenerator
 from generator.chart_generator import ChartGenerator
 from generator.pattern_generator import PatternGenerator
 from generator.seed_manager import SeedManager
@@ -23,11 +24,33 @@ from questions.difficulty_manager import DifficultyManager
 from questions.question_generator import QuestionGenerator
 from questions.question_templates import QuestionTemplates
 
+_CATEGORY_OPTIONS = [
+    "water_image",
+    "mirror_image",
+    "encoded_data",
+    "bar_chart",
+    "pie_chart",
+    "line_chart",
+    "geometric_shapes",
+    "visual_pattern",
+]
+
+_CATEGORY_LABELS = {
+    "water_image": "Water Image (Vertical Reflection)",
+    "mirror_image": "Mirror Image (Horizontal Reflection)",
+    "encoded_data": "Encoded Data (Ciphers & Binary Bars)",
+    "bar_chart": "Bar Chart (Grouped & Diverging on Hard/Expert)",
+    "pie_chart": "Pie / Donut Chart (Raw Counts on Hard/Expert)",
+    "line_chart": "Line Chart (Multi-Series & Dual-Axis)",
+    "geometric_shapes": "Geometric Shapes (Vertices & Hollow/Filled)",
+    "visual_pattern": "Visual Pattern (Latin Square & Dual-Rule)",
+}
+
 
 def render() -> None:
     """Render the challenge generator page."""
     st.markdown("# Challenge generator")
-    st.caption("Create synthetic visual reasoning challenges with verified source ground truth.")
+    st.caption("Create synthetic and adversarial visual reasoning challenges with verified source ground truth.")
     st.divider()
 
     col_config, col_preview = st.columns([1, 2])
@@ -37,14 +60,19 @@ def render() -> None:
 
         category = st.selectbox(
             "Visual category",
-            options=["bar_chart", "pie_chart", "line_chart", "geometric_shapes", "visual_pattern"],
-            format_func=lambda x: x.replace("_", " ").title(),
+            options=_CATEGORY_OPTIONS,
+            format_func=lambda x: _CATEGORY_LABELS.get(x, x.replace("_", " ").title()),
         )
 
         difficulty = st.selectbox(
             "Difficulty level",
-            options=["easy", "medium", "hard"],
-            format_func=str.title,
+            options=["hard", "expert", "medium", "easy"],
+            format_func=lambda d: {
+                "easy": "Easy — Direct visual reading",
+                "medium": "Medium — Unlabeled / 2D rules",
+                "hard": "Hard — Multi-hop / reflections / ciphers",
+                "expert": "Expert — Adversarial / dual-layer / dual-axis",
+            }.get(d, d.title()),
         )
 
         num_tasks = st.slider("Number of tasks", min_value=1, max_value=50, value=5)
@@ -79,6 +107,7 @@ def render() -> None:
             chart_gen = ChartGenerator()
             shape_gen = ShapeGenerator()
             pattern_gen = PatternGenerator()
+            adv_gen = AdversarialGenerator()
             q_gen = QuestionGenerator(QuestionTemplates(), DifficultyManager())
             calc = AnswerCalculator()
             validator = TaskValidator()
@@ -101,6 +130,12 @@ def render() -> None:
                         task_data = shape_gen.generate_shapes(seed=seed, difficulty=difficulty)
                     elif category == "visual_pattern":
                         task_data = pattern_gen.generate_pattern(seed=seed, difficulty=difficulty)
+                    elif category == "water_image":
+                        task_data = adv_gen.generate_water_image(seed=seed, difficulty=difficulty)
+                    elif category == "mirror_image":
+                        task_data = adv_gen.generate_mirror_image(seed=seed, difficulty=difficulty)
+                    elif category == "encoded_data":
+                        task_data = adv_gen.generate_encoded_data(seed=seed, difficulty=difficulty)
                     else:
                         continue
 
@@ -175,6 +210,6 @@ def render() -> None:
             st.markdown("""
             <div class="empty-state">
                 <h3>No challenges generated yet</h3>
-                <p>Select a category and difficulty on the left, then click <strong>Generate challenges</strong>.</p>
+                <p>Select a category (such as Water Image, Mirror Image, or Encoded Data) and difficulty on the left, then click <strong>Generate challenges</strong>.</p>
             </div>
             """, unsafe_allow_html=True)

@@ -93,6 +93,10 @@ class TestAnswerChecker:
         result = AnswerChecker().check_answer("400 - 120 = 280", "280", answer_type="numeric")
         assert result["is_correct"] is True
 
+    def test_clock_time_leading_zero_match(self):
+        result = AnswerChecker().check_answer("4:20", "04:20", answer_type="text")
+        assert result["is_correct"] is True
+
 
 class TestScorer:
     def test_score_correct(self):

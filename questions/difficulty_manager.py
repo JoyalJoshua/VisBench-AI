@@ -10,7 +10,7 @@ from __future__ import annotations
 class DifficultyManager:
     """Manage difficulty-level rules."""
 
-    DIFFICULTY_LEVELS = ["easy", "medium", "hard"]
+    DIFFICULTY_LEVELS = ["easy", "medium", "hard", "expert"]
 
     @staticmethod
     def validate_difficulty(difficulty: str) -> bool:
@@ -21,15 +21,18 @@ class DifficultyManager:
         """Return allowed question types for a difficulty level."""
         if difficulty == "easy":
             return ["identification", "counting"]
-        elif difficulty == "medium":
+        if difficulty == "medium":
             return ["identification", "counting", "comparison"]
-        else:  # hard
+        if difficulty == "hard":
             return ["identification", "counting", "comparison", "numerical", "trend"]
+        return ["identification", "counting", "comparison", "numerical", "trend", "multi_hop"]
 
     @staticmethod
     def get_num_distractors(difficulty: str) -> int:
         if difficulty == "easy":
             return 0
-        elif difficulty == "medium":
+        if difficulty == "medium":
             return 1
-        return 2
+        if difficulty == "hard":
+            return 2
+        return 3
